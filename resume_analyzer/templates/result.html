@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Analysis Dashboard - Resume Analyzer</title>
+    <meta name="description" content="Detailed resume analysis report with skill gap detection, match score, job recommendations, and ATS insights.">
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+<div class="container-fluid main-container" style="max-width: 1200px;">
+
+    <!-- ═══════════════════════════════════════════════════════
+         DASHBOARD HEADER
+    ════════════════════════════════════════════════════════ -->
+    <div class="dashboard-header">
+        <div>
+            <h1 class="dashboard-title">
+                <i class="fa-solid fa-file-waveform"></i>
+                Resume Analysis Dashboard
+            </h1>
+            <p class="dashboard-subtitle">
+                Skill gap detection &amp; multi-job recommendation system
+            </p>
+        </div>
+        <div class="d-flex gap-3 flex-wrap align-items-center">
+            <a href="/download_report" class="btn-download-pdf" id="downloadReportBtn">
+                <i class="fa-solid fa-download"></i>
+                Download PDF Report
+            </a>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         TOP METRIC CARDS
+    ════════════════════════════════════════════════════════ -->
+    <div class="row g-4 mb-4">
+
+        <!-- Match Score -->
+        <div class="col-md-4">
+            <div class="metric-card score-card h-100">
+                <div class="metric-label">
+                    <i class="fa-solid fa-bullseye me-1"></i> Resume Match Score
+                </div>
+                <div class="metric-value">{{ score }}%</div>
+                <div class="metric-sub">
+                    {{ matched_skills|length }} of {{ jd_skills|length }} required technical skills matched
+                </div>
+            </div>
+        </div>
+
+        <!-- Strength Score -->
+        <div class="col-md-4">
+            <div class="metric-card strength-card h-100">
+                <div class="metric-label">
+                    <i class="fa-solid fa-trophy me-1"></i> Resume Strength
+                </div>
+                <div class="metric-value">{{ strength_data.score }}<span style="font-size:22px;opacity:.7;">/100</span></div>
+                <div class="metric-sub">
+                    Rating: <strong>{{ strength_data.rating }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Category -->
+        <div class="col-md-4">
+            <div class="metric-card category-card h-100">
+                <div class="metric-label">
+                    <i class="fa-solid fa-tags me-1"></i> Predicted Category
+                </div>
+                <div class="metric-value">{{ predicted_category }}</div>
+                <div class="metric-sub">
+                    Classified by Multinomial Naive Bayes
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         RESUME STRENGTH PROGRESS BAR + DIMENSIONS
+    ════════════════════════════════════════════════════════ -->
+    <div class="strength-progress-wrap">
+        <div class="strength-header">
+            <div class="strength-title">
+                <i class="fa-solid fa-chart-line" style="color:var(--accent);"></i>
+                Resume Strength Score
+            </div>
+            <span class="rating-badge {{ strength_data.rating_class }}">
+                {{ strength_data.rating }}
+            </span>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-bar-wrap">
+            <div
+                class="progress-bar-fill bar-{{ strength_data.rating_class }}"
+                style="width: {{ strength_data.score }}%;"
+                id="strengthBar"
+            ></div>
+        </div>
+        <div class="d-flex justify-content-between mt-1" style="font-size:12px; color:var(--muted);">
+            <span>0 — Needs Improvement</span>
+            <span><strong style="color:var(--text-dark);">{{ strength_data.score }}/100</strong></span>
+            <span>100 — Excellent</span>
+        </div>
+
+        <!-- Strength Dimensions Grid -->
+        <div class="dimensions-grid mt-4">
+            {% for dim_name, dim_vals in strength_data.dimensions.items() %}
+            <div class="dimension-box">
+                <div class="dimension-name">{{ dim_name }}</div>
+                <div class="dimension-score">{{ dim_vals.score }}</div>
+                <div class="dimension-max">/ {{ dim_vals.max }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         SKILL GAP ANALYSIS (3 sections)
+    ════════════════════════════════════════════════════════ -->
+    <div class="custom-card">
+        <h4 class="section-title">
+            <i class="fa-solid fa-magnifying-glass-chart icon-blue"></i>
+            Skill Gap Analysis
+        </h4>
+
+        <!-- Matched Technical Skills -->
+        <div class="mb-4">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <i class="fa-solid fa-circle-check" style="color:var(--success);"></i>
+                <h6 class="mb-0" style="font-weight:700; color:var(--success);">
+                    Matched Technical Skills
+                    <span style="background:#dcfce7;color:#15803d;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:6px;">
+                        {{ matched_skills|length }}
+                    </span>
+                </h6>
+            </div>
+            <div class="skill-container">
+                {% if matched_skills %}
+                    {% for skill in matched_skills %}
+                    <span class="skill-badge badge-matched">
+                        <i class="fa-solid fa-check" style="font-size:10px;"></i>
+                        {{ skill | title }}
+                    </span>
+                    {% endfor %}
+                {% else %}
+                    <span style="color:var(--muted); font-size:14px;">No matching technical skills found.</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <hr style="border-color:var(--border); margin: 20px 0;">
+
+        <!-- Missing Technical Skills -->
+        <div class="mb-4">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <i class="fa-solid fa-circle-xmark" style="color:var(--danger);"></i>
+                <h6 class="mb-0" style="font-weight:700; color:var(--danger);">
+                    Missing Technical Skills
+                    <span style="background:#fee2e2;color:#991b1b;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:6px;">
+                        {{ missing_skills|length }}
+                    </span>
+                </h6>
+            </div>
+            <div class="skill-container">
+                {% if missing_skills %}
+                    {% for skill in missing_skills %}
+                    <span class="skill-badge badge-missing">
+                        <i class="fa-solid fa-xmark" style="font-size:10px;"></i>
+                        {{ skill | title }}
+                    </span>
+                    {% endfor %}
+                {% else %}
+                    <span style="color:var(--success); font-size:14px; font-weight:600;">
+                        <i class="fa-solid fa-party-horn me-1"></i>
+                        No missing skills — excellent match!
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+
+        <hr style="border-color:var(--border); margin: 20px 0;">
+
+        <!-- Additional Skills (in resume, not required) -->
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <i class="fa-solid fa-circle-plus" style="color:var(--primary);"></i>
+                <h6 class="mb-0" style="font-weight:700; color:var(--primary);">
+                    Additional Skills in Resume (Not Required by JD)
+                    <span style="background:#eff6ff;color:#1d4ed8;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:6px;">
+                        {{ additional_skills|length }}
+                    </span>
+                </h6>
+            </div>
+            <div class="skill-container">
+                {% if additional_skills %}
+                    {% for skill in additional_skills %}
+                    <span class="skill-badge badge-additional">
+                        <i class="fa-solid fa-plus" style="font-size:10px;"></i>
+                        {{ skill | title }}
+                    </span>
+                    {% endfor %}
+                {% else %}
+                    <span style="color:var(--muted); font-size:14px;">No additional skills beyond the JD requirements.</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         SKILL GAP CHART + BEST JOB
+    ════════════════════════════════════════════════════════ -->
+    <div class="row g-4 mb-0">
+
+        <!-- Skill Gap Pie Chart -->
+        <div class="col-md-6">
+            <div class="custom-card h-100">
+                <h4 class="section-title">
+                    <i class="fa-solid fa-chart-pie icon-purple"></i>
+                    Skill Gap Chart
+                </h4>
+                <div class="chart-wrap">
+                    <img
+                        src="{{ url_for('static', filename='chart.png') }}?ts={{ range(1,99999)|random }}"
+                        class="chart-img"
+                        alt="Skill Gap Pie Chart"
+                    >
+                </div>
+                <div class="text-center mt-3" style="font-size:13px; color:var(--muted);">
+                    Match Score <strong style="color:var(--text-dark);">{{ score }}%</strong>
+                    &nbsp;=&nbsp;
+                    <strong style="color:var(--success);">{{ matched_skills|length }} matched</strong>
+                    /
+                    <strong style="color:var(--text-dark);">{{ jd_skills|length }} required</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Best Matching Job -->
+        <div class="col-md-6">
+            <div class="custom-card h-100">
+                <h4 class="section-title">
+                    <i class="fa-solid fa-trophy icon-orange"></i>
+                    Best Matching Job
+                </h4>
+                {% if best_job %}
+                <div class="best-job-card">
+                    <div class="best-job-label">
+                        <i class="fa-solid fa-star"></i>
+                        Highest Match — {{ score }}%
+                    </div>
+                    <div class="best-job-text">{{ best_job }}</div>
+                </div>
+                <div class="mt-3">
+                    <div style="font-size:13px; color:var(--muted); margin-bottom:8px;">Required Skills for this Role:</div>
+                    <div class="skill-container">
+                        {% for skill in jd_skills[:8] %}
+                        <span class="skill-badge badge-jd" style="font-size:12px;">{{ skill | title }}</span>
+                        {% endfor %}
+                        {% if jd_skills|length > 8 %}
+                        <span style="color:var(--muted); font-size:12px; padding:6px;">+{{ jd_skills|length - 8 }} more</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <p style="color:var(--muted);">No job description provided.</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         MULTI-JD COMPARISON TABLE
+    ════════════════════════════════════════════════════════ -->
+    {% if job_results|length > 1 %}
+    <div class="custom-card">
+        <h4 class="section-title">
+            <i class="fa-solid fa-ranking-star icon-indigo"></i>
+            Multi-Job Description Comparison
+            <span style="background:#eef2ff;color:#4f46e5;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:6px;">
+                {{ job_results|length }} Jobs Analyzed
+            </span>
+        </h4>
+
+        <div class="table-responsive">
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Job Description Preview</th>
+                        <th>Match Score</th>
+                        <th>Matched</th>
+                        <th>Missing</th>
+                        <th>Recommendation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for job in job_results %}
+                    <tr {% if loop.first %}class="best-match"{% endif %}>
+                        <td>
+                            {% if loop.first %}
+                            <i class="fa-solid fa-crown" style="color:#f59e0b;" title="Best Match"></i>
+                            {% else %}
+                            {{ loop.index }}
+                            {% endif %}
+                        </td>
+                        <td style="max-width:300px;">
+                            <span style="font-size:13px; color:var(--text-body);">{{ job.jd_preview }}</span>
+                        </td>
+                        <td>
+                            <span class="score-pill
+                                {% if job.score >= 70 %}score-high
+                                {% elif job.score >= 40 %}score-medium
+                                {% else %}score-low{% endif %}
+                            ">
+                                {{ job.score }}%
+                            </span>
+                        </td>
+                        <td>
+                            <span style="color:var(--success); font-weight:600;">{{ job.matched_count }}</span>
+                            <span style="color:var(--muted); font-size:12px;"> / {{ job.total_required }}</span>
+                        </td>
+                        <td>
+                            <span style="color:var(--danger); font-weight:600;">{{ job.missing|length }}</span>
+                        </td>
+                        <td>
+                            <span class="rec-badge rec-{{ job.rec_class }}">
+                                {{ job.recommendation }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ═══════════════════════════════════════════════════════
+         JOB RECOMMENDATIONS (Top 5)
+    ════════════════════════════════════════════════════════ -->
+    <div class="custom-card">
+        <h4 class="section-title">
+            <i class="fa-solid fa-briefcase icon-teal"></i>
+            Top Job Recommendations
+            <span style="background:#f0fdfa;color:#0f766e;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:6px;">
+                Based on Technical Skills
+            </span>
+        </h4>
+
+        {% if recommended_jobs %}
+        <div class="job-rec-grid">
+            {% for job in recommended_jobs %}
+            <div class="job-rec-card">
+                <div class="job-rec-rank"># {{ loop.index }} Best Match</div>
+                <div class="job-rec-title">{{ job.role }}</div>
+                <span class="job-rec-score">{{ job.score }}% Match</span>
+                <div style="font-size:11px;color:var(--muted);margin-top:8px;">
+                    {{ job.matched_count }} / {{ job.total_required }} skills matched
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color:var(--muted);">No job recommendations available. Try adding more skills to your resume.</p>
+        {% endif %}
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         COURSE RECOMMENDATIONS
+    ════════════════════════════════════════════════════════ -->
+    <div class="custom-card">
+        <h4 class="section-title">
+            <i class="fa-solid fa-graduation-cap icon-purple"></i>
+            Recommended Courses
+            <span style="background:#faf5ff;color:#6d28d9;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:6px;">
+                For Missing Skills
+            </span>
+        </h4>
+
+        {% if course_recommendations %}
+        <div class="course-grid">
+            {% for course in course_recommendations %}
+            <div class="course-card">
+                <span class="course-skill-tag">
+                    <i class="fa-solid fa-code me-1"></i>{{ course.skill | title }}
+                </span>
+                <div class="course-title">{{ course.title }}</div>
+                <span class="course-provider">
+                    <i class="fa-solid fa-play-circle"></i>
+                    {{ course.provider }}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="text-align:center; padding:20px; color:var(--success); font-weight:600;">
+            <i class="fa-solid fa-circle-check fa-2x mb-2 d-block"></i>
+            No courses needed — you have all required skills!
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         ACTION BUTTONS ROW
+    ════════════════════════════════════════════════════════ -->
+    <div class="d-flex justify-content-center gap-3 flex-wrap mb-4">
+
+        <a href="/" class="btn-back">
+            <i class="fa-solid fa-arrow-left"></i>
+            Analyze Another Resume
+        </a>
+
+        <button
+            class="btn-ats"
+            data-bs-toggle="modal"
+            data-bs-target="#resumeModal"
+            id="generateAtsBtn"
+        >
+            <i class="fa-solid fa-file-circle-plus"></i>
+            Generate ATS Resume
+        </button>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         SYSTEM INFORMATION (small footer section)
+    ════════════════════════════════════════════════════════ -->
+    <div class="system-info-bar">
+        <div class="sys-info-item">
+            <i class="fa-solid fa-microchip"></i>
+            <span>System Information</span>
+        </div>
+        <div class="sys-info-item">
+            <i class="fa-solid fa-brain"></i>
+            <strong>Model:</strong>&nbsp;Multinomial Naive Bayes
+        </div>
+        <div class="sys-info-item">
+            <i class="fa-solid fa-percent"></i>
+            <strong>Classification Accuracy:</strong>&nbsp;{{ model_accuracy }}%
+        </div>
+        <div class="sys-info-item">
+            <i class="fa-solid fa-shield-check"></i>
+            <strong>Skill Matching:</strong>&nbsp;Technical Skills Only
+        </div>
+    </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     ATS RESUME MODAL
+════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="resumeModal" tabindex="-1" aria-labelledby="resumeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title" id="resumeModalLabel">
+                    <i class="fa-solid fa-file-circle-plus me-2"></i>
+                    Generate ATS Optimized Resume
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">
+                    Paste the job description for the role you want to apply for. 
+                    The system will tailor your resume specifically for this JD.
+                </p>
+
+                <form action="/generate_resume" method="POST" id="atsForm">
+                    <textarea
+                        class="modal-textarea"
+                        name="target_jd"
+                        rows="10"
+                        placeholder="Paste the target Job Description here..."
+                        required
+                    ></textarea>
+
+                    <input
+                        type="hidden"
+                        name="resume_text"
+                        value="{{ resume_text | replace('"', '&quot;') | replace("'", '&#39;') | replace('<', '&lt;') | replace('>', '&gt;') }}"
+                    >
+
+                    <div class="d-flex gap-3 flex-wrap mt-4">
+                        <button type="submit" class="btn-generate">
+                            <i class="fa-solid fa-wand-magic-sparkles me-2"></i>
+                            Generate &amp; Preview Resume
+                        </button>
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal" style="border-radius:12px;">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Animate progress bar on page load
+    window.addEventListener('load', function () {
+        const bar = document.getElementById('strengthBar');
+        if (bar) {
+            const targetWidth = bar.style.width;
+            bar.style.width = '0%';
+            setTimeout(() => {
+                bar.style.width = targetWidth;
+            }, 200);
+        }
+    });
+</script>
+</body>
+</html>
